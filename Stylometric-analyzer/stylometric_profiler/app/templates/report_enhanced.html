@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forensic Stylometry Report</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #0f172a;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #60a5fa;
+        }
+
+        .metric-label {
+            font-size: 0.875rem;
+            color: #94a3b8;
+        }
+
+        /* Print styles */
+        @media print {
+            body {
+                background-color: white;
+                color: black;
+            }
+
+            .card {
+                border: 1px solid #ccc;
+                box-shadow: none;
+                background: white;
+            }
+
+            .no-print {
+                display: none;
+            }
+        }
+    </style>
+</head>
+
+<body class="p-6 max-w-7xl mx-auto">
+
+    <!-- Header -->
+    <div class="flex justify-between items-center mb-8">
+        <div>
+            <h1 class="text-3xl font-bold text-blue-400">Forensic Analysis Report</h1>
+            <p class="text-sm text-gray-500">Report ID: <span class="font-mono">{{ forensic_report.report_id }}</span> |
+                {{ forensic_report.timestamp }}</p>
+        </div>
+        <div class="space-x-4 no-print">
+            <button onclick="window.print()" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded text-sm">Print /
+                PDF</button>
+            <a href="/" class="text-blue-400 hover:underline text-sm">New Analysis</a>
+        </div>
+    </div>
+
+    <!-- Top Level Alerts -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+        <!-- AI Detection Alert -->
+        <div class="card border-l-4 {{ 'border-red-500' if ai_result.is_ai_generated else 'border-green-500' }}">
+            <h2 class="text-lg font-semibold mb-2 text-white">Origin Detection</h2>
+            <div class="flex items-center justify-between">
+                <div>
+                    <div
+                        class="text-3xl font-bold {{ 'text-red-400' if ai_result.is_ai_generated else 'text-green-400' }}">
+                        {{ "AI-Generated" if ai_result.is_ai_generated else "Human" }}
+                    </div>
+                    <div class="text-sm text-gray-400">Confidence: {{ "%.1f"|format(ai_result.confidence * 100) }}%
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Authorship Attribution -->
+        <div class="card border-l-4 border-blue-500">
+            <h2 class="text-lg font-semibold mb-2 text-white">Attribution</h2>
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="text-2xl font-bold text-blue-400">
+                        {{ attribution_result.predicted_author }}
+                    </div>
+                    <div class="text-sm text-gray-400">Match Confidence: {{ "%.1f"|format(attribution_result.confidence
+                        * 100) }}%</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Risk Profile -->
+        <div class="card border-l-4 border-yellow-500">
+            <h2 class="text-lg font-semibold mb-2 text-white">Profile Risk</h2>
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="text-3xl font-bold text-yellow-400">
+                        {{ profile.intent }}
+                    </div>
+                    <div class="text-sm text-gray-400">Est. Age: {{ profile.age_range }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Demographics (New) -->
+        <div class="card border-l-4 border-pink-500">
+            <h2 class="text-lg font-semibold mb-2 text-white">Demographics</h2>
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="text-2xl font-bold text-pink-400">
+                        {{ gender_result.predicted_gender }}
+                    </div>
+                    <div class="text-sm text-gray-400">L1: {{ l1_result.predicted_l1 }}</div>
+                </div>
+                <div class="text-right text-xs text-gray-500">
+                    Conf: {{ "%.1f"|format(gender_result.confidence * 100) }}%
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Physiognomy Section (Conditional) -->
+    {% if physiognomy_result and not physiognomy_result.error %}
+    <div class="card border-l-4 border-indigo-500">
+        <h3 class="text-xl font-bold mb-4 text-indigo-400">Physiognomy Analysis (Lakshana Shastra)</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <h4 class="text-md font-medium mb-2 text-gray-300">Geometric Features</h4>
+                <div class="space-y-2 text-sm">
+                    <div class="flex justify-between">
+                        <span>Face Ratio:</span>
+                        <span class="text-white">{{ "%.2f"|format(physiognomy_result.features.face_ratio) }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>Eye Openness:</span>
+                        <span class="text-white">{{ "%.2f"|format(physiognomy_result.features.eye_openness) }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>Nose Proportion:</span>
+                        <span class="text-white">{{ "%.2f"|format(physiognomy_result.features.nose_proportion) }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>Lip Fullness:</span>
+                        <span class="text-white">{{ "%.2f"|format(physiognomy_result.features.lip_fullness) }}</span>
+                    </div>
+                </div>
+            </div>
+            <div>
+                <h4 class="text-md font-medium mb-2 text-gray-300">Traditional Interpretations</h4>
+                <ul class="list-disc pl-5 space-y-1 text-sm text-gray-300">
+                    {% for trait in physiognomy_result.traits %}
+                    <li>
+                        <span class="font-bold text-indigo-300">{{ trait.feature }}:</span>
+                        {{ trait.interpretation }}
+                    </li>
+                    {% endfor %}
+                </ul>
+                <p class="text-xs text-gray-500 mt-4 italic">* Based on cultural physiognomy traditions, not scientific
+                    forensics.</p>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Network Forensics (Conditional) -->
+    {% if network_forensics and network_forensics.hops %}
+    <div class="card">
+        <h3 class="text-lg font-medium mb-4 text-gray-300">Network Forensics & Routing</h3>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left text-gray-400">
+                <thead class="text-xs text-gray-300 uppercase bg-gray-700">
+                    <tr>
+                        <th class="px-4 py-2">Hop</th>
+                        <th class="px-4 py-2">IP Address</th>
+                        <th class="px-4 py-2">Location</th>
+                        <th class="px-4 py-2">ISP / Org</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for hop in network_forensics.hops %}
+                    <tr class="border-b border-gray-700">
+                        <td class="px-4 py-2">{{ hop.hop_num }}</td>
+                        <td class="px-4 py-2 font-mono text-blue-300">{{ hop.ip }}</td>
+                        <td class="px-4 py-2">{{ hop.details.city }}, {{ hop.details.country }}</td>
+                        <td class="px-4 py-2">{{ hop.details.isp }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Detailed Metrics Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Column 1: Linguistic Fingerprint -->
+        <div class="card col-span-1">
+            <h3 class="text-lg font-medium mb-4 text-gray-300">Linguistic Fingerprint</h3>
+            <canvas id="fingerprintChart"></canvas>
+            <div class="mt-4 space-y-2">
+                <div class="flex justify-between text-sm">
+                    <span>Yule's K (Richness):</span>
+                    <span class="text-white">{{ "%.2f"|format(advanced_features.lexical.yules_k) }}</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                    <span>Avg Sentence Length:</span>
+                    <span class="text-white">{{ "%.1f"|format(advanced_features.syntactic.avg_sentence_length)
+                        }}</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                    <span>Punctuation Density:</span>
+                    <span class="text-white">{{ "%.3f"|format(advanced_features.punctuation.density) }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Column 2: Error & Pattern Analysis -->
+        <div class="card col-span-1">
+            <h3 class="text-lg font-medium mb-4 text-gray-300">Error & Pattern Analysis</h3>
+            <div class="space-y-4">
+                <div>
+                    <h4 class="text-xs uppercase text-gray-500 mb-1">Detected Errors</h4>
+                    <div class="flex flex-wrap gap-2">
+                        {% if advanced_features.errors.repeated_punctuation > 0 %}
+                        <span class="px-2 py-1 bg-red-900 text-red-200 text-xs rounded">Repeated Punctuation</span>
+                        {% endif %}
+                        {% if advanced_features.errors.multiple_spaces > 0 %}
+                        <span class="px-2 py-1 bg-red-900 text-red-200 text-xs rounded">Multiple Spaces</span>
+                        {% endif %}
+                        {% if advanced_features.errors.all_caps_ratio > 0.1 %}
+                        <span class="px-2 py-1 bg-yellow-900 text-yellow-200 text-xs rounded">Excessive Caps</span>
+                        {% endif %}
+                        {% if not advanced_features.errors.repeated_punctuation and not
+                        advanced_features.errors.multiple_spaces %}
+                        <span class="text-sm text-gray-500">No significant errors detected.</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div>
+                    <h4 class="text-xs uppercase text-gray-500 mb-1">AI Indicators</h4>
+                    <div class="text-sm">
+                        <div class="flex justify-between">
+                            <span>Perplexity:</span>
+                            <span class="{{ 'text-red-400' if ai_result.perplexity_score < 30 else 'text-green-400' }}">
+                                {{ "%.1f"|format(ai_result.perplexity_score) }}
+                            </span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Burstiness:</span>
+                            <span
+                                class="{{ 'text-red-400' if ai_result.burstiness_score < 0.2 else 'text-green-400' }}">
+                                {{ "%.2f"|format(ai_result.burstiness_score) }}
+                            </span>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-2">{{ ai_result.explanation }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Column 3: Multi-Author Segmentation -->
+        <div class="card col-span-1">
+            <h3 class="text-lg font-medium mb-4 text-gray-300">Document Segmentation</h3>
+            <canvas id="segmentationChart"></canvas>
+            <div class="mt-4 text-sm text-gray-400">
+                <p>Detected {{ authorship_viz.segments|length }} segments.
+                    Likely {{ authorship_viz.authors|length }} distinct author(s).</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Evidence Metadata -->
+    <div class="card mt-6">
+        <h3 class="text-lg font-medium mb-4 text-gray-300">Forensic Evidence Metadata</h3>
+        <div class="grid grid-cols-2 gap-4 text-sm font-mono text-gray-400">
+            <div>
+                <span class="block text-gray-600">Content Hash (SHA-256):</span>
+                <span class="text-blue-400 break-all">{{ forensic_report.evidence.content_hash }}</span>
+            </div>
+            <div>
+                <span class="block text-gray-600">Content Length:</span>
+                <span>{{ forensic_report.evidence.content_length }} bytes</span>
+            </div>
+            <div>
+                <span class="block text-gray-600">Chain of Custody:</span>
+                <ul class="list-disc pl-4">
+                    {% for event in forensic_report.chain_of_custody %}
+                    <li>{{ event.timestamp }} - {{ event.action }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Content Preview -->
+    <div class="card mt-6">
+        <h3 class="text-lg font-medium mb-4 text-gray-300">Analyzed Content Snippet</h3>
+        <div
+            class="bg-gray-900 p-4 rounded text-sm font-mono text-gray-400 whitespace-pre-wrap h-48 overflow-y-auto border border-gray-700">
+            {{ content_snippet }}</div>
+    </div>
+
+    <script>
+        // Radar Chart for Linguistic Fingerprint
+        const ctx = document.getElementById('fingerprintChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: ['Vocabulary', 'Sentence Len', 'Punctuation', 'Function Words', 'Complexity'],
+                datasets: [{
+                    label: 'Current Text',
+                    data: [
+                        {{ advanced_features.lexical.yules_k * 10 }}, // Scaled
+                {{ advanced_features.syntactic.avg_sentence_length }},
+                        {{ advanced_features.punctuation.density }},
+            {{ advanced_features.syntactic.function_word_ratio * 100 }},
+                        {{ stylo_metrics.flesch_kincaid_grade * 5 }}
+                    ],
+            backgroundColor: 'rgba(96, 165, 250, 0.2)',
+            borderColor: 'rgba(96, 165, 250, 1)',
+            pointBackgroundColor: 'rgba(96, 165, 250, 1)',
+                }]
+            },
+            options: {
+            scales: {
+                r: {
+                    angleLines: { color: 'rgba(255, 255, 255, 0.1)' },
+                    grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                    pointLabels: { color: '#94a3b8' },
+                    ticks: { display: false }
+                }
+            },
+            plugins: { legend: { display: false } }
+        }
+        });
+
+        // Doughnut Chart for Segmentation
+        const ctxSeg = document.getElementById('segmentationChart').getContext('2d');
+        new Chart(ctxSeg, {
+            type: 'doughnut',
+            data: {
+                labels: {{ authorship_viz.authors | tojson }},
+            datasets: [{
+                data: {{ authorship_viz.proportions | tojson }},
+            backgroundColor: [
+                'rgba(59, 130, 246, 0.8)',
+                'rgba(16, 185, 129, 0.8)',
+                'rgba(245, 158, 11, 0.8)',
+                'rgba(239, 68, 68, 0.8)'
+            ],
+            borderWidth: 0
+                }]
+            },
+            options: {
+            plugins: {
+                legend: { position: 'bottom', labels: { color: '#94a3b8' } }
+            }
+        }
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analysis Report - Stylometric Profiler</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+
+        .glass {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .card {
+            @apply glass rounded-xl p-6 shadow-lg;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen p-6">
+    <div class="max-w-7xl mx-auto space-y-6">
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-8">
+            <h1 class="text-3xl font-bold text-blue-400">Analysis Report</h1>
+            <a href="/" class="text-gray-400 hover:text-white">New Analysis &rarr;</a>
+        </header>
+
+        <!-- Executive Summary (AI Profile) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="card border-l-4 border-blue-500">
+                <h2 class="text-xl font-semibold mb-4 text-white">AI Author Profile</h2>
+                <div class="space-y-3">
+                    <div class="flex justify-between">
+                        <span class="text-gray-400">Estimated Age:</span>
+                        <span class="font-medium text-blue-300">{{ profile.age_range }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-400">Education:</span>
+                        <span class="font-medium text-blue-300 text-right">{{ profile.education }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-400">Native Language:</span>
+                        <span class="font-medium text-blue-300">{{ profile.native_language }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-400">Region:</span>
+                        <span class="font-medium text-blue-300">{{ profile.region }}</span>
+                    </div>
+                    <div class="mt-4">
+                        <span class="text-gray-400 block mb-1">Psychological Traits:</span>
+                        <div class="flex flex-wrap gap-2">
+                            {% for trait in profile.psychological_traits %}
+                            <span class="px-2 py-1 bg-purple-500 bg-opacity-20 text-purple-300 rounded text-sm">{{ trait
+                                }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-l-4 border-red-500">
+                <h2 class="text-xl font-semibold mb-4 text-white">Risk Assessment</h2>
+                <div class="flex flex-col items-center justify-center h-full">
+                    <div class="text-5xl font-bold text-red-400 mb-2">{{ profile.intent }}</div>
+                    <div class="text-gray-400">Confidence: {{ profile.confidence }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stylometry Metrics -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="card">
+                <h3 class="text-lg font-medium mb-4 text-gray-300">Readability Scores</h3>
+                <canvas id="readabilityChart"></canvas>
+            </div>
+            <div class="card">
+                <h3 class="text-lg font-medium mb-4 text-gray-300">Lexical Richness</h3>
+                <div class="space-y-4">
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span>Type-Token Ratio</span>
+                            <span>{{ "%.2f"|format(stylo_metrics.ttr) }}</span>
+                        </div>
+                        <div class="w-full bg-gray-700 rounded-full h-2.5">
+                            <div class="bg-green-500 h-2.5 rounded-full" style="width: {{ stylo_metrics.ttr * 100 }}%">
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span>Hapax Legomena</span>
+                            <span>{{ "%.2f"|format(stylo_metrics.hapax_legomena) }}</span>
+                        </div>
+                        <div class="w-full bg-gray-700 rounded-full h-2.5">
+                            <div class="bg-yellow-500 h-2.5 rounded-full"
+                                style="width: {{ stylo_metrics.hapax_legomena * 100 }}%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <h3 class="text-lg font-medium mb-4 text-gray-300">Structure</h3>
+                <ul class="space-y-2">
+                    <li class="flex justify-between"><span>Sentence Count:</span> <span>{{ stylo_metrics.sentence_count
+                            }}</span></li>
+                    <li class="flex justify-between"><span>Word Count:</span> <span>{{ stylo_metrics.word_count
+                            }}</span></li>
+                    <li class="flex justify-between"><span>Avg Sentence Length:</span> <span>{{
+                            "%.1f"|format(stylo_metrics.avg_sentence_length) }} words</span></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Header Analysis -->
+        {% if header_metrics %}
+        <div class="card border-l-4 border-green-500">
+            <h2 class="text-xl font-semibold mb-4 text-white">Email Header Forensics</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div>
+                    <span class="text-gray-400 block">From:</span>
+                    <span class="break-all">{{ header_metrics.from }}</span>
+                </div>
+                <div>
+                    <span class="text-gray-400 block">Originating IP:</span>
+                    <span class="font-mono text-green-400">{{ header_metrics.originating_ip or "Not Found" }}</span>
+                </div>
+                <div>
+                    <span class="text-gray-400 block">Date:</span>
+                    <span>{{ header_metrics.date }}</span>
+                </div>
+                <div>
+                    <span class="text-gray-400 block">User Agent:</span>
+                    <span>{{ header_metrics.user_agent or "Unknown" }}</span>
+                </div>
+            </div>
+            <div class="mt-4">
+                <span class="text-gray-400 block mb-2">Received Chain:</span>
+                <div class="bg-gray-900 p-3 rounded overflow-x-auto font-mono text-xs text-gray-500">
+                    {{ header_metrics.received_chain }}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Content Snippet -->
+        <div class="card">
+            <h3 class="text-lg font-medium mb-2 text-gray-300">Analyzed Content</h3>
+            <pre
+                class="bg-gray-900 p-4 rounded text-gray-400 whitespace-pre-wrap font-mono text-sm">{{ content_snippet }}</pre>
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('readabilityChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: ['Flesch Ease', 'SMOG', 'Grade Level', 'Complexity'],
+                datasets: [{
+                    label: 'Score',
+                    data: [
+                        {{ stylo_metrics.flesch_reading_ease }},
+                {{ stylo_metrics.smog_index * 10 }}, 
+                        {{ stylo_metrics.flesch_kincaid_grade * 10 }},
+            {{ 100 - stylo_metrics.flesch_reading_ease }}
+                    ],
+            backgroundColor: 'rgba(59, 130, 246, 0.2)',
+            borderColor: 'rgba(59, 130, 246, 1)',
+            borderWidth: 2
+                }]
+            },
+            options: {
+            scales: {
+                r: {
+                    angleLines: { color: 'rgba(255, 255, 255, 0.1)' },
+                    grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                    pointLabels: { color: '#9ca3af' },
+                    ticks: { display: false }
+                }
+            },
+            plugins: {
+                legend: { display: false }
+            }
+        }
+        });
+    </script>
+</body>
+
+</html>
